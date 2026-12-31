@@ -1,0 +1,26 @@
+name: zh-CN
+keyboard: Chinese (China)
+
+msgid "You win!"
+msgstr "你赢了！"
+
+msgid "New game"
+msgstr "新游戏"
+
+msgid "Mahjong"
+msgstr "麻将"
+
+msgid "Hint"
+msgstr "提示"
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Shuffle"
+msgstr "洗牌"
+
+msgid "{} tiles left"
+msgstr "剩余 {} 张牌"
+
+msgid "No more pairs: shuffle or undo."
+msgstr "没有可消的对子：请洗牌或撤销。"

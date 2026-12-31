@@ -1,0 +1,6 @@
+app|ShiBlocks|1.0.0|31122611|amd64|22680|6b14f663c8b887b183c2db40444599de7387788394e331be0cf84db289cf8479|Blocks|public|0x33D36FB3|2|icons/ShiBlocks.png|28,28,28,28,0,0,0,4,0,0
+app|ShiMahjong|1.0.0|31122611|amd64|324558|03c4dd55e4a411e1ac72cd090327be451ff6ded489542ab52e4e3674c9a36d33|Mahjong|public|0x3359DAA2|2|icons/ShiMahjong.png|28,28,28,28,0,0,0,4,0,0
+app|ShiTicTacToe|1.0.0|31122611|amd64|37886|087b09e44a7abd77cb76029f471d4ae92b4f5ef1eb79c1c151a44b4e2aee4635|Tic Tac Toe|public|0x336FB7C9|2|icons/ShiTicTacToe.png|28,28,28,28,0,0,0,4,0,0
+app|ShiBlocks|1.0.0|31122611|arm64|22647|b5486eecfa8475e846755d4a35cfbd36f9b828d46f918c26491251ee329cf377|Blocks|public|0x33D36FB3|2|icons/ShiBlocks.png|28,28,28,28,0,0,0,4,0,0
+app|ShiMahjong|1.0.0|31122611|arm64|324524|c53330979f38538cc2dba2492a7153634e80e192a1569a2fa437c7c48585e619|Mahjong|public|0x3359DAA2|2|icons/ShiMahjong.png|28,28,28,28,0,0,0,4,0,0
+app|ShiTicTacToe|1.0.0|31122611|arm64|37853|5259c215f3d28499e01f89a4c8fa51c52afec71a967cb99e67e6859c9061d3b5|Tic Tac Toe|public|0x336FB7C9|2|icons/ShiTicTacToe.png|28,28,28,28,0,0,0,4,0,0

@@ -1,0 +1,56 @@
+name: en-US
+keyboard: QWERTY (US)
+
+msgid "Tic Tac Toe"
+msgstr "Tic Tac Toe"
+
+msgid "Against Slura"
+msgstr "Against Slura"
+
+msgid "Two players"
+msgstr "Two players"
+
+msgid "Your turn"
+msgstr "Your turn"
+
+msgid "Slura is thinking…"
+msgstr "Slura is thinking…"
+
+msgid "Cross plays"
+msgstr "Cross plays"
+
+msgid "Circle plays"
+msgstr "Circle plays"
+
+msgid "It's a draw."
+msgstr "It's a draw."
+
+msgid "You win!"
+msgstr "You win!"
+
+msgid "Slura wins!"
+msgstr "Slura wins!"
+
+msgid "Cross wins!"
+msgstr "Cross wins!"
+
+msgid "Circle wins!"
+msgstr "Circle wins!"
+
+msgid "You"
+msgstr "You"
+
+msgid "Cross"
+msgstr "Cross"
+
+msgid "Circle"
+msgstr "Circle"
+
+msgid "Draws"
+msgstr "Draws"
+
+msgid "Score"
+msgstr "Score"
+
+msgid "New round"
+msgstr "New round"

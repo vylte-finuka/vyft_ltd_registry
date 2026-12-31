@@ -1,0 +1,38 @@
+name: ko-KR
+keyboard: Korean (Korea)
+
+msgid "Score"
+msgstr "점수"
+
+msgid "Blocks"
+msgstr "블록"
+
+msgid "New game"
+msgstr "새 게임"
+
+msgid "Pause"
+msgstr "일시정지"
+
+msgid "Resume"
+msgstr "계속하기"
+
+msgid "Paused"
+msgstr "일시정지됨"
+
+msgid "Game over"
+msgstr "게임 오버"
+
+msgid "Press Enter or New game to start."
+msgstr "Enter 또는 새 게임을 누르세요."
+
+msgid "Next"
+msgstr "다음"
+
+msgid "Lines"
+msgstr "줄"
+
+msgid "Level"
+msgstr "레벨"
+
+msgid "Best"
+msgstr "최고 기록"

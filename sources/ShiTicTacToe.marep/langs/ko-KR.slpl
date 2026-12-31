@@ -1,0 +1,56 @@
+name: ko-KR
+keyboard: Korean (Korea)
+
+msgid "Tic Tac Toe"
+msgstr "틱택토"
+
+msgid "Against Slura"
+msgstr "Slura와 대결"
+
+msgid "Two players"
+msgstr "2인용"
+
+msgid "Your turn"
+msgstr "내 차례"
+
+msgid "Slura is thinking…"
+msgstr "Slura가 생각 중…"
+
+msgid "Cross plays"
+msgstr "X 차례"
+
+msgid "Circle plays"
+msgstr "O 차례"
+
+msgid "It's a draw."
+msgstr "무승부입니다."
+
+msgid "You win!"
+msgstr "이겼습니다!"
+
+msgid "Slura wins!"
+msgstr "Slura가 이겼습니다!"
+
+msgid "Cross wins!"
+msgstr "X 승리!"
+
+msgid "Circle wins!"
+msgstr "O 승리!"
+
+msgid "You"
+msgstr "나"
+
+msgid "Cross"
+msgstr "X"
+
+msgid "Circle"
+msgstr "O"
+
+msgid "Draws"
+msgstr "무승부"
+
+msgid "Score"
+msgstr "점수"
+
+msgid "New round"
+msgstr "새 라운드"

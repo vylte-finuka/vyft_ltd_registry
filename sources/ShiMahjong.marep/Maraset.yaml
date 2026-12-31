@@ -1,0 +1,57 @@
+package:
+  name: base***ShiMahjong
+  version: 1.0.0
+  build: 31122611
+
+metadata:
+  bundle: marep
+  target: amd64
+  attributes:
+    SRID: SRID_shimahjong
+    Marav: 0.1 build 31122611
+    icon: ShiMahjong.slasset/ShiMahjong.png
+    dock_icon: ShiMahjong.slasset/ShiMahjong.png
+    dock_icon_xf: "28,28,28,28,0,0,0,4,0,0"
+    display_name: "Mahjong"
+    diamond_color: "0x3359DAA2"
+    diamond_layers: 2
+    description: |
+      Mahjong solitaire: remove matching free tiles. Every deal can be solved.
+    slura_min: 1
+    slura_max: 5.0
+
+  entry: OEntry
+  lifecycle: LAPrevent
+
+  permissions:
+    - mgc.device
+    - mgc.render
+    - mgc.present
+
+  assets:
+    - ShiMahjong.slasset/
+
+dependencies:
+  basecon:
+    base***LAPrevent: 1.0.0
+    base***OEntry: 1.0.0
+
+resources:
+  - path: RAbstractallowing.xml
+    type: xml
+    description: "Règles d'autorisation abstraites pour le sandbox Slura."
+
+dock_menu_items: "Mahjong|About|@Nerethense|[text]|@ShiLauncher"
+
+
+  # Champ de saisie associé à @Nerethense (menu contextuel et menu global).
+  inputs:
+    - id: nere_input
+      type: text
+      placeholder: "Salut, que veux tu ?"
+      label: "Question"
+      multiline: false
+
+scripts:
+  postinstall: |
+    slura-reg add --srid ${metadata.attributes.SRID}

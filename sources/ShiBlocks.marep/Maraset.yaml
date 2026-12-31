@@ -1,0 +1,57 @@
+package:
+  name: base***ShiBlocks
+  version: 1.0.0
+  build: 31122611
+
+metadata:
+  bundle: marep
+  target: amd64
+  attributes:
+    SRID: SRID_shiblocks
+    Marav: 0.1 build 31122611
+    icon: ShiBlocks.slasset/ShiBlocks.png
+    dock_icon: ShiBlocks.slasset/ShiBlocks.png
+    dock_icon_xf: "28,28,28,28,0,0,0,4,0,0"
+    display_name: "Blocks"
+    diamond_color: "0x33D36FB3"
+    diamond_layers: 2
+    description: |
+      Falling blocks: fill rows to clear them. Ten rows raise the speed.
+    slura_min: 1
+    slura_max: 5.0
+
+  entry: OEntry
+  lifecycle: LAPrevent
+
+  permissions:
+    - mgc.device
+    - mgc.render
+    - mgc.present
+
+  assets:
+    - ShiBlocks.slasset/
+
+dependencies:
+  basecon:
+    base***LAPrevent: 1.0.0
+    base***OEntry: 1.0.0
+
+resources:
+  - path: RAbstractallowing.xml
+    type: xml
+    description: "Règles d'autorisation abstraites pour le sandbox Slura."
+
+dock_menu_items: "Blocks|About|@Nerethense|[text]|@ShiLauncher"
+
+
+  # Champ de saisie associé à @Nerethense (menu contextuel et menu global).
+  inputs:
+    - id: nere_input
+      type: text
+      placeholder: "Salut, que veux tu ?"
+      label: "Question"
+      multiline: false
+
+scripts:
+  postinstall: |
+    slura-reg add --srid ${metadata.attributes.SRID}

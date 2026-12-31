@@ -1,0 +1,26 @@
+name: zh-MO
+keyboard: Chinese (Macau)
+
+msgid "You win!"
+msgstr "你贏了！"
+
+msgid "New game"
+msgstr "新遊戲"
+
+msgid "Mahjong"
+msgstr "麻將"
+
+msgid "Hint"
+msgstr "提示"
+
+msgid "Undo"
+msgstr "復原"
+
+msgid "Shuffle"
+msgstr "洗牌"
+
+msgid "{} tiles left"
+msgstr "剩餘 {} 張牌"
+
+msgid "No more pairs: shuffle or undo."
+msgstr "沒有可消的對子：請洗牌或復原。"

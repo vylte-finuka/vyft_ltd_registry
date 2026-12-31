@@ -1,0 +1,38 @@
+name: en-US
+keyboard: QWERTY (US)
+
+msgid "Score"
+msgstr "Score"
+
+msgid "Blocks"
+msgstr "Blocks"
+
+msgid "New game"
+msgstr "New game"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Resume"
+msgstr "Resume"
+
+msgid "Paused"
+msgstr "Paused"
+
+msgid "Game over"
+msgstr "Game over"
+
+msgid "Press Enter or New game to start."
+msgstr "Press Enter or New game to start."
+
+msgid "Next"
+msgstr "Next"
+
+msgid "Lines"
+msgstr "Lines"
+
+msgid "Level"
+msgstr "Level"
+
+msgid "Best"
+msgstr "Best"

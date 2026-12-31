@@ -1,0 +1,38 @@
+name: zh-CN
+keyboard: Chinese (China)
+
+msgid "Score"
+msgstr "得分"
+
+msgid "Blocks"
+msgstr "方块"
+
+msgid "New game"
+msgstr "新游戏"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Game over"
+msgstr "游戏结束"
+
+msgid "Press Enter or New game to start."
+msgstr "按回车或新游戏开始。"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "Lines"
+msgstr "行数"
+
+msgid "Level"
+msgstr "等级"
+
+msgid "Best"
+msgstr "最高分"

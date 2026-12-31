@@ -1,0 +1,38 @@
+name: zh-TW
+keyboard: Chinese (Taiwan)
+
+msgid "Score"
+msgstr "得分"
+
+msgid "Blocks"
+msgstr "方塊"
+
+msgid "New game"
+msgstr "新遊戲"
+
+msgid "Pause"
+msgstr "暫停"
+
+msgid "Resume"
+msgstr "繼續"
+
+msgid "Paused"
+msgstr "已暫停"
+
+msgid "Game over"
+msgstr "遊戲結束"
+
+msgid "Press Enter or New game to start."
+msgstr "按 Enter 或新遊戲開始。"
+
+msgid "Next"
+msgstr "下一個"
+
+msgid "Lines"
+msgstr "行數"
+
+msgid "Level"
+msgstr "等級"
+
+msgid "Best"
+msgstr "最高分"

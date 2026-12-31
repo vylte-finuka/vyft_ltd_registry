@@ -1,0 +1,321 @@
+#base <std***ComTpe***SlulFrmt***[ DrvAPIInterCon, DrvManSpec ]>;
+#base <MaratineKit>;
+
+/// ShiTicTacToe — morpion sur une grille 3 × 3, contre Slura ou à deux.
+/// Clavier : 1 à 9 pour les cases (1 en haut à gauche), Entrée pour rejouer.
+///
+/// État (tampon 6000, mots de 32 bits) : 0 prêt, 1 mode (0 contre Slura, 1 à
+/// deux), 2 joueur au trait (1 croix, 2 rond), 3 résultat (0 en cours, 1 croix,
+/// 2 rond, 3 nul), 4 victoires croix, 5 victoires rond, 6 nuls, 7 image à
+/// laquelle Slura joue, 8 ligne gagnante + 1, 9 joueur qui commence, 10–18 cases.
+/// WinState : 1 bouton précédent.
+
+rel op St: [] [
+    var b: <ptr> = <DrvAPIInterCon***ScratchRead***>(6000);
+    if (b != nullptr) [ ret b; ];
+    b = <DrvAPIInterCon***MemAlloc***>(128, 0, 8);
+    if (b == nullptr) [ ret b; ];
+    let _: <i32> = <DrvAPIInterCon***MemSet***>(b, 0, 128);
+    let _: <i32> = <DrvAPIInterCon***ScratchWrite***>(6000, b);
+    ret b;
+];
+
+rel op Get: [k i32] [ ret <DrvAPIInterCon***MemRead32***>(<TemplateView***St>(), (k * 4)); ];
+rel op Put: [k i32, v i32] [ ret <DrvAPIInterCon***MemWrite32***>(<TemplateView***St>(), (k * 4), v); ];
+rel op Cell: [c i32] [ ret <TemplateView***Get>(10 + c); ];
+rel op SetCell: [c i32, v i32] [ ret <TemplateView***Put>((10 + c), v); ];
+
+/// Line – case k (0–2) de la ligne l : 3 rangées, 3 colonnes, 2 diagonales.
+rel op Line: [l i32, k i32] [
+    if (l < 3) [ ret (l * 3) + k; ];
+    if (l < 6) [ ret (l - 3) + (k * 3); ];
+    if (l == 6) [ ret k * 4; ];
+    ret 2 + (k * 2);
+];
+
+/// Won – ligne complète du joueur p, + 1 ; 0 sinon.
+rel op Won: [p i32] [
+    var l: <i32> = 0;
+    loop (l < 8) [
+        var n: <i32> = 0;
+        var k: <i32> = 0;
+        loop (k < 3) [
+            if (<TemplateView***Cell>(<TemplateView***Line>(l, k)) == p) [ n = n + 1; ];
+            k = k + 1;
+        ];
+        if (n == 3) [ ret l + 1; ];
+        l = l + 1;
+    ];
+    ret 0;
+];
+
+/// Wins – cases qui font gagner p tout de suite : leur nombre × 10 + la première.
+rel op Wins: [p i32] [
+    var n: <i32> = 0;
+    var first: <i32> = 0;
+    var c: <i32> = 0;
+    loop (c < 9) [
+        if (<TemplateView***Cell>(c) == 0) [
+            let _: <i32> = <TemplateView***SetCell>(c, p);
+            let w: <i32> = <TemplateView***Won>(p);
+            let _: <i32> = <TemplateView***SetCell>(c, 0);
+            if (w != 0) [
+                if (n == 0) [ first = c; ];
+                n = n + 1;
+            ];
+        ];
+        c = c + 1;
+    ];
+    ret (n * 10) + first;
+];
+
+/// Safe – 1 si le rond peut jouer c sans laisser une double menace à la croix.
+rel op Safe: [c i32] [
+    var ok: <i32> = 1;
+    let _: <i32> = <TemplateView***SetCell>(c, 2);
+    let w: <i32> = <TemplateView***Wins>(2);
+    if (w >= 10 && w < 20) [
+        let forced: <i32> = w - 10;
+        let _: <i32> = <TemplateView***SetCell>(forced, 1);
+        if (<TemplateView***Wins>(1) >= 20) [ ok = 0; ];
+        let _: <i32> = <TemplateView***SetCell>(forced, 0);
+    ];
+    if (w < 10) [
+        var f: <i32> = 0;
+        loop (f < 9) [
+            if (<TemplateView***Cell>(f) == 0) [
+                let _: <i32> = <TemplateView***SetCell>(f, 1);
+                if (<TemplateView***Wins>(1) >= 20) [ ok = 0; ];
+                let _: <i32> = <TemplateView***SetCell>(f, 0);
+            ];
+            f = f + 1;
+        ];
+    ];
+    let _: <i32> = <TemplateView***SetCell>(c, 0);
+    ret ok;
+];
+
+/// Order – ordre d'essai des cases : centre, coins, côtés.
+rel op Order: [i i32] [
+    if (i == 0) [ ret 4; ];
+    if (i == 1) [ ret 0; ];
+    if (i == 2) [ ret 8; ];
+    if (i == 3) [ ret 2; ];
+    if (i == 4) [ ret 6; ];
+    ret ((i - 5) * 2) + 1;
+];
+
+/// Best – case jouée par Slura : gagner, parer, puis une case sûre.
+rel op Best: [] [
+    let mine: <i32> = <TemplateView***Wins>(2);
+    if (mine >= 10) [ ret mine - ((mine / 10) * 10); ];
+    let his: <i32> = <TemplateView***Wins>(1);
+    if (his >= 10) [ ret his - ((his / 10) * 10); ];
+    var i: <i32> = 0;
+    var any: <i32> = 0;
+    loop (i < 9) [
+        let c: <i32> = <TemplateView***Order>(i);
+        if (<TemplateView***Cell>(c) == 0) [
+            any = c;
+            if (<TemplateView***Safe>(c) != 0) [ ret c; ];
+        ];
+        i = i + 1;
+    ];
+    ret any;
+];
+
+/// Clear – nouvelle manche ; le premier joueur alterne.
+rel op Clear: [] [
+    var c: <i32> = 0;
+    loop (c < 9) [
+        let _: <i32> = <TemplateView***SetCell>(c, 0);
+        c = c + 1;
+    ];
+    var s: <i32> = 1;
+    if (<TemplateView***Get>(9) == 1) [ s = 2; ];
+    let _: <i32> = <TemplateView***Put>(9, s);
+    let _: <i32> = <TemplateView***Put>(2, s);
+    let _: <i32> = <TemplateView***Put>(3, 0);
+    let _: <i32> = <TemplateView***Put>(8, 0);
+    let _: <i32> = <TemplateView***Put>(7, (<DrvAPIInterCon***MgcFrameTick***>() + 20));
+    ret 0;
+];
+
+/// Mode – change d'adversaire et remet les scores à zéro.
+rel op Mode: [m i32] [
+    let _: <i32> = <TemplateView***Put>(0, 1);
+    let _: <i32> = <TemplateView***Put>(1, m);
+    let _: <i32> = <TemplateView***Put>(4, 0);
+    let _: <i32> = <TemplateView***Put>(5, 0);
+    let _: <i32> = <TemplateView***Put>(6, 0);
+    let _: <i32> = <TemplateView***Put>(9, 0);
+    ret <TemplateView***Clear>();
+];
+
+/// Play – pose le signe du joueur au trait et compte le résultat.
+rel op Play: [c i32] [
+    if (<TemplateView***Get>(3) != 0) [ ret 0; ];
+    if (<TemplateView***Cell>(c) != 0) [ ret 0; ];
+    let p: <i32> = <TemplateView***Get>(2);
+    let _: <i32> = <TemplateView***SetCell>(c, p);
+    let w: <i32> = <TemplateView***Won>(p);
+    if (w != 0) [
+        let _: <i32> = <TemplateView***Put>(3, p);
+        let _: <i32> = <TemplateView***Put>(8, w);
+        let _: <i32> = <TemplateView***Put>((3 + p), (<TemplateView***Get>(3 + p) + 1));
+        ret 1;
+    ];
+    var left: <i32> = 0;
+    var i: <i32> = 0;
+    loop (i < 9) [
+        if (<TemplateView***Cell>(i) == 0) [ left = left + 1; ];
+        i = i + 1;
+    ];
+    if (left == 0) [
+        let _: <i32> = <TemplateView***Put>(3, 3);
+        let _: <i32> = <TemplateView***Put>(6, (<TemplateView***Get>(6) + 1));
+        ret 1;
+    ];
+    let _: <i32> = <TemplateView***Put>(2, (3 - p));
+    let _: <i32> = <TemplateView***Put>(7, (<DrvAPIInterCon***MgcFrameTick***>() + 15));
+    ret 1;
+];
+
+/// Status – phrase affichée au-dessus de la grille.
+rel op Status: [] [
+    let r: <i32> = <TemplateView***Get>(3);
+    let duo: <i32> = <TemplateView***Get>(1);
+    var s: <ptr> = "It's a draw.";
+    if (r == 0) [
+        s = "Your turn";
+        if (<TemplateView***Get>(2) == 2) [ s = "Slura is thinking…"; ];
+        if (duo != 0) [
+            s = "Cross plays";
+            if (<TemplateView***Get>(2) == 2) [ s = "Circle plays"; ];
+        ];
+    ];
+    if (r == 1) [
+        s = "You win!";
+        if (duo != 0) [ s = "Cross wins!"; ];
+    ];
+    if (r == 2) [
+        s = "Slura wins!";
+        if (duo != 0) [ s = "Circle wins!"; ];
+    ];
+    ret <MaratineKit***SluLang***Core***Tr>(s);
+];
+
+rel op Render: [ctx string, fnt ptr] [
+    let enc: <i32> = <MaratineKit***MGC***Render***BeginFrame>();
+    let drw: <i32> = <DrvAPIInterCon***MgcDrawableNext***()>;
+    let sw: <i32> = <DrvAPIInterCon***MgcDrawableWidth***>(drw);
+    let sh: <i32> = <DrvAPIInterCon***MgcDrawableHeight***>(drw);
+    let kX: <i32> = <MaratineKit***ShiUI***Widget***KX>(sw, sh);
+    let kY: <i32> = <MaratineKit***ShiUI***Widget***KY>(sw, sh);
+    let kU: <i32> = <MaratineKit***ShiUI***Frame***KU>(kX, kY);
+    let P: <i32> = <MaratineKit***ShiUI***Frame***LayoutPortrait>(sw, sh);
+    let selfIdx: <i32> = <DrvAPIInterCon***WindowManSelf***()>;
+    let mx: <i32> = <DrvAPIInterCon***PointerGetX***()>;
+    let my: <i32> = <DrvAPIInterCon***PointerGetY***()>;
+    let btn: <i32> = <DrvAPIInterCon***PointerGetBtn***()>;
+    let kc: <i32> = <DrvAPIInterCon***KeyGetCode***()>;
+    var click: <i32> = 0;
+    if (selfIdx >= 0) [
+        let prev: <i32> = <DrvAPIInterCon***WinStateGet***>(selfIdx, 1);
+        let _: <i32> = <DrvAPIInterCon***WinStateSet***>(selfIdx, 1, btn);
+        if ((btn & 1) != 0 && (prev & 1) == 0) [ click = 1; ];
+    ];
+    if (<TemplateView***Get>(0) == 0) [ let _: <i32> = <TemplateView***Mode>(0); ];
+
+    let mode: <i32> = <TemplateView***Get>(1);
+    var solo: <i32> = 0;
+    if (mode == 0) [ solo = 1; ];
+
+    let _: <i32> = <MaratineKit***ShiUI***Frame***Background>(sw, sh, <MaratineKit***ShiUI***Theme***BgDesktop>(), kU);
+    let _: <i32> = <MaratineKit***ShiUI***Nav***PaneList>("ShiTicTacToe", <MaratineKit***SluLang***Core***Tr>("Tic Tac Toe"), 2, P, 0, kX, kY, kU, fnt, mx, my);
+    let o0: <i32> = <MaratineKit***ShiUI***Nav***RowList>(0, 2, mode, P, <MaratineKit***ShiUI***Widget***Ico>("star"), <MaratineKit***SluLang***Core***Tr>("Against Slura"), solo, 0, kX, kY, kU, fnt, mx, my);
+    let o1: <i32> = <MaratineKit***ShiUI***Nav***RowList>(1, 2, mode, P, <MaratineKit***ShiUI***Widget***Ico>("share"), <MaratineKit***SluLang***Core***Tr>("Two players"), mode, 0, kX, kY, kU, fnt, mx, my);
+    if (click != 0 && o0 != 0) [ let _: <i32> = <TemplateView***Mode>(0); ];
+    if (click != 0 && o1 != 0) [ let _: <i32> = <TemplateView***Mode>(1); ];
+
+    /// Slura joue après une courte pause.
+    if (<TemplateView***Get>(1) == 0 && <TemplateView***Get>(3) == 0 && <TemplateView***Get>(2) == 2) [
+        if (<DrvAPIInterCon***MgcFrameTick***>() >= <TemplateView***Get>(7)) [ let _: <i32> = <TemplateView***Play>(<TemplateView***Best>()); ];
+    ];
+
+    let secY: <i32> = <MaratineKit***ShiUI***Widget***PageTop>(2, P, 0);
+    let x0: <i32> = <MaratineKit***ShiUI***Widget***ColX>(P, 0);
+    var cs: <i32> = 180;
+    var gy: <i32> = secY + 60;
+    if (P != 0) [ cs = 114; gy = secY + 48; ];
+    let step: <i32> = cs + 12;
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Section>(0, 0, kX, kY, x0, secY, 564, <TemplateView***Status>(), fnt);
+
+    /// Un clic compte pour l'humain au trait seulement.
+    var mayPlay: <i32> = 0;
+    if (<TemplateView***Get>(3) == 0) [ mayPlay = 1; ];
+    if (<TemplateView***Get>(1) == 0 && <TemplateView***Get>(2) == 2) [ mayPlay = 0; ];
+    if (mayPlay != 0 && kc >= 49 && kc <= 57) [ let _: <i32> = <TemplateView***Play>(kc - 49); mayPlay = 0; ];
+
+    let win: <i32> = <TemplateView***Get>(8);
+    let r: <i32> = <MaratineKit***ShiUI***Frame***S>(kU, 24);
+    let w: <i32> = <MaratineKit***ShiUI***Frame***S>(kX, cs);
+    let h: <i32> = <MaratineKit***ShiUI***Frame***S>(kY, cs);
+    var c: <i32> = 0;
+    loop (c < 9) [
+        let row: <i32> = c / 3;
+        let cxD: <i32> = x0 + ((c - (row * 3)) * step);
+        let cyD: <i32> = gy + (row * step);
+        let px: <i32> = <MaratineKit***ShiUI***Frame***X>(0, kX, cxD);
+        let py: <i32> = <MaratineKit***ShiUI***Frame***Y>(0, kY, cyD);
+        let over: <i32> = <MaratineKit***ShiUI***Frame***Hit>(0, 0, kX, kY, cxD, cyD, cs, cs, mx, my);
+        let v: <i32> = <TemplateView***Cell>(c);
+        var bg: <i32> = 0x40808C94;
+        if (over != 0 && v == 0 && mayPlay != 0) [ bg = 0x70808C94; ];
+        if (win != 0) [
+            var k: <i32> = 0;
+            loop (k < 3) [
+                if (<TemplateView***Line>((win - 1), k) == c) [ bg = 0x9059DAA2; ];
+                k = k + 1;
+            ];
+        ];
+        let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, px, py, w, h, r, bg);
+        if (v != 0) [
+            var path: <ptr> = "SDC:/apps/ShiTicTacToe/ShiTicTacToe.slasset/cross.png";
+            if (v == 2) [ path = "SDC:/apps/ShiTicTacToe/ShiTicTacToe.slasset/circle.png"; ];
+            let im: <i32> = <DrvAPIInterCon***ImageLoad***>(path);
+            if (im != 0) [ let _: <i32> = <DrvAPIInterCon***MgcEncImageDraw***>(enc, im, px, py, w, h); ];
+        ];
+        if (over != 0 && click != 0 && mayPlay != 0 && v == 0) [
+            let _: <i32> = <TemplateView***Play>(c);
+            mayPlay = 0;
+        ];
+        c = c + 1;
+    ];
+
+    /// Scores et nouvelle manche.
+    var sx: <i32> = 1060;
+    var sy: <i32> = gy;
+    var sWd: <i32> = 320;
+    if (P != 0) [ sx = x0; sy = gy + (3 * step) + 8; sWd = 367; ];
+    let cy: <i32> = <MaratineKit***ShiUI***Widget***CardW>(0, 0, kX, kY, sx, sy, sWd, 270, <MaratineKit***SluLang***Core***Tr>("Score"), fnt);
+    var n1: <ptr> = "You";
+    var n2: <ptr> = "Slura";
+    if (<TemplateView***Get>(1) != 0) [ n1 = "Cross"; n2 = "Circle"; ];
+    let iw: <i32> = sWd - 32;
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), cy, iw, <MaratineKit***SluLang***Core***Tr>(n1), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 0, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), cy, iw, <DrvManSpec***IntToStr***>(<TemplateView***Get>(4)), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 2, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), (cy + 40), iw, <MaratineKit***SluLang***Core***Tr>(n2), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 0, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), (cy + 40), iw, <DrvManSpec***IntToStr***>(<TemplateView***Get>(5)), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 2, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), (cy + 80), iw, <MaratineKit***SluLang***Core***Tr>("Draws"), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 0, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (sx + 16), (cy + 80), iw, <DrvManSpec***IntToStr***>(<TemplateView***Get>(6)), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 2, fnt);
+    var again: <i32> = <MaratineKit***ShiUI***Widget***Btn>(0, 0, kX, kY, (sx + 16), (cy + 140), iw, <MaratineKit***SluLang***Core***Tr>("New round"), 1, fnt, mx, my, btn, click);
+    if (kc == 13) [ again = 1; ];
+    if (again != 0) [ let _: <i32> = <TemplateView***Clear>(); ];
+
+    let done: <i32> = <MaratineKit***MGC***Render***EndFrame>(enc);
+    if (done != 0) [ ret 1; ];
+    ret 0;
+];
+
+rel op Destroy: [] [ ret 0; ];

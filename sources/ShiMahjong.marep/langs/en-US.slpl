@@ -1,0 +1,26 @@
+name: en-US
+keyboard: QWERTY (US)
+
+msgid "You win!"
+msgstr "You win!"
+
+msgid "New game"
+msgstr "New game"
+
+msgid "Mahjong"
+msgstr "Mahjong"
+
+msgid "Hint"
+msgstr "Hint"
+
+msgid "Undo"
+msgstr "Undo"
+
+msgid "Shuffle"
+msgstr "Shuffle"
+
+msgid "{} tiles left"
+msgstr "{} tiles left"
+
+msgid "No more pairs: shuffle or undo."
+msgstr "No more pairs: shuffle or undo."

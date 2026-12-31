@@ -1,0 +1,26 @@
+name: fr-FR
+keyboard: AZERTY (France)
+
+msgid "You win!"
+msgstr "Vous avez gagné !"
+
+msgid "New game"
+msgstr "Nouvelle partie"
+
+msgid "Mahjong"
+msgstr "Mahjong"
+
+msgid "Hint"
+msgstr "Indice"
+
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Shuffle"
+msgstr "Mélanger"
+
+msgid "{} tiles left"
+msgstr "{} tuiles restantes"
+
+msgid "No more pairs: shuffle or undo."
+msgstr "Plus de paire : mélangez ou annulez."

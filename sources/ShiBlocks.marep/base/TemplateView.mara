@@ -1,0 +1,412 @@
+#base <std***ComTpe***SlulFrmt***[ DrvAPIInterCon, DrvManSpec ]>;
+#base <MaratineKit>;
+
+/// ShiBlocks — blocs qui tombent dans un puits de 10 × 20 : une rangée pleine
+/// disparaît. Dix rangées font monter d'un niveau, et la chute s'accélère.
+/// Clavier : gauche, droite, bas ; haut tourne ; espace lâche ; P met en pause.
+///
+/// État (tampon 6010, mots de 32 bits) : 0 prêt, 1 hasard, 2 partie (0 à lancer,
+/// 1 en cours, 2 en pause, 3 perdue), 3 pièce, 4 rotation, 5 x + 10, 6 y + 10,
+/// 7 pièce suivante, 8 score, 9 rangées, 10 niveau, 11 image de la dernière
+/// chute, 12 images par seconde, 13 dernière seconde lue, 14 image à cette
+/// seconde, 15 record. Puits : octets 128 à 327 (0 vide, sinon pièce + 1).
+/// WinState : 1 bouton précédent.
+
+rel op St: [] [
+    var b: <ptr> = <DrvAPIInterCon***ScratchRead***>(6010);
+    if (b != nullptr) [ ret b; ];
+    b = <DrvAPIInterCon***MemAlloc***>(512, 0, 8);
+    if (b == nullptr) [ ret b; ];
+    let _: <i32> = <DrvAPIInterCon***MemSet***>(b, 0, 512);
+    let _: <i32> = <DrvAPIInterCon***ScratchWrite***>(6010, b);
+    ret b;
+];
+
+rel op Get: [k i32] [ ret <DrvAPIInterCon***MemRead32***>(<TemplateView***St>(), (k * 4)); ];
+rel op Put: [k i32, v i32] [ ret <DrvAPIInterCon***MemWrite32***>(<TemplateView***St>(), (k * 4), v); ];
+rel op At: [x i32, y i32] [ ret <DrvAPIInterCon***MemRead8***>(<TemplateView***St>(), (128 + (y * 10) + x)); ];
+rel op SetAt: [x i32, y i32, v i32] [ ret <DrvAPIInterCon***MemWrite8***>(<TemplateView***St>(), (128 + (y * 10) + x), v); ];
+
+/// Rnd – entier de 0 à n − 1.
+rel op Rnd: [n i32] [
+    var s: <i32> = ((<TemplateView***Get>(1) * 25173) + 13849) & 65535;
+    let _: <i32> = <TemplateView***Put>(1, s);
+    s = s / 16;
+    ret s - ((s / n) * n);
+];
+
+/// Shape – dessin 4 × 4 de la pièce p (0–6) tournée r fois, une case par bit,
+/// de gauche à droite puis de haut en bas.
+rel op Shape: [p i32, r i32] [
+    let k: <i32> = (p * 4) + r;
+    if (k == 0) [ ret 0x0F00; ];
+    if (k == 1) [ ret 0x2222; ];
+    if (k == 2) [ ret 0x00F0; ];
+    if (k == 3) [ ret 0x4444; ];
+    if (k == 4) [ ret 0x8E00; ];
+    if (k == 5) [ ret 0x6440; ];
+    if (k == 6) [ ret 0x0E20; ];
+    if (k == 7) [ ret 0x44C0; ];
+    if (k == 8) [ ret 0x2E00; ];
+    if (k == 9) [ ret 0x4460; ];
+    if (k == 10) [ ret 0x0E80; ];
+    if (k == 11) [ ret 0xC440; ];
+    if (k < 16) [ ret 0x6600; ];
+    if (k == 16) [ ret 0x6C00; ];
+    if (k == 17) [ ret 0x4620; ];
+    if (k == 18) [ ret 0x06C0; ];
+    if (k == 19) [ ret 0x8C40; ];
+    if (k == 20) [ ret 0x4E00; ];
+    if (k == 21) [ ret 0x4640; ];
+    if (k == 22) [ ret 0x0E40; ];
+    if (k == 23) [ ret 0x4C40; ];
+    if (k == 24) [ ret 0xC600; ];
+    if (k == 25) [ ret 0x2640; ];
+    if (k == 26) [ ret 0x0C60; ];
+    ret 0x4C80;
+];
+
+rel op Color: [p i32] [
+    if (p == 0) [ ret 0xFF6FB7C9; ];
+    if (p == 1) [ ret 0xFF7F8FE0; ];
+    if (p == 2) [ ret 0xFFF0B04A; ];
+    if (p == 3) [ ret 0xFFE8D9B0; ];
+    if (p == 4) [ ret 0xFF59DAA2; ];
+    if (p == 5) [ ret 0xFFD36FB3; ];
+    ret 0xFFDA5959;
+];
+
+/// Fit – 1 si la pièce p, tournée r fois, tient à (x + 10 ; y + 10).
+rel op Fit: [p i32, r i32, x i32, y i32] [
+    let m: <i32> = <TemplateView***Shape>(p, r);
+    var bit: <i32> = 32768;
+    var i: <i32> = 0;
+    loop (i < 16) [
+        if ((m & bit) != 0) [
+            let row: <i32> = i / 4;
+            let cx: <i32> = x - 10 + (i - (row * 4));
+            let cy: <i32> = y - 10 + row;
+            if (cx < 0 || cx > 9 || cy > 19) [ ret 0; ];
+            if (cy >= 0) [
+                if (<TemplateView***At>(cx, cy) != 0) [ ret 0; ];
+            ];
+        ];
+        bit = bit / 2;
+        i = i + 1;
+    ];
+    ret 1;
+];
+
+/// Spawn – la pièce suivante entre en haut ; partie perdue si elle n'a pas la place.
+rel op Spawn: [] [
+    let p: <i32> = <TemplateView***Get>(7);
+    let _: <i32> = <TemplateView***Put>(3, p);
+    let _: <i32> = <TemplateView***Put>(4, 0);
+    let _: <i32> = <TemplateView***Put>(5, 13);
+    let _: <i32> = <TemplateView***Put>(6, 10);
+    let _: <i32> = <TemplateView***Put>(7, <TemplateView***Rnd>(7));
+    let _: <i32> = <TemplateView***Put>(11, <DrvAPIInterCon***MgcFrameTick***>());
+    if (<TemplateView***Fit>(p, 0, 13, 10) == 0) [
+        let _: <i32> = <TemplateView***Put>(2, 3);
+        if (<TemplateView***Get>(8) > <TemplateView***Get>(15)) [
+            let _: <i32> = <TemplateView***Put>(15, <TemplateView***Get>(8));
+            let _: <i32> = <MaratineKit***ShiUI***Widget***StoreSet>(6011, "SHIBLOCKS_BEST", <DrvManSpec***IntToStr***>(<TemplateView***Get>(8)));
+        ];
+    ];
+    ret 0;
+];
+
+rel op Start: [] [
+    var i: <i32> = 0;
+    loop (i < 200) [
+        let _: <i32> = <TemplateView***SetAt>(i, 0, 0);
+        i = i + 1;
+    ];
+    let _: <i32> = <TemplateView***Put>(1, ((<DrvAPIInterCon***MgcFrameTick***>() + (<DrvAPIInterCon***ClockGetField***>(5) * 997) + (<DrvAPIInterCon***ClockGetField***>(4) * 61)) & 65535));
+    let _: <i32> = <TemplateView***Rnd>(7);
+    let _: <i32> = <TemplateView***Put>(7, <TemplateView***Rnd>(7));
+    let _: <i32> = <TemplateView***Put>(8, 0);
+    let _: <i32> = <TemplateView***Put>(9, 0);
+    let _: <i32> = <TemplateView***Put>(10, 0);
+    let _: <i32> = <TemplateView***Put>(2, 1);
+    ret <TemplateView***Spawn>();
+];
+
+/// Lock – fige la pièce, retire les rangées pleines et compte les points.
+rel op Lock: [] [
+    let p: <i32> = <TemplateView***Get>(3);
+    let m: <i32> = <TemplateView***Shape>(p, <TemplateView***Get>(4));
+    let x: <i32> = <TemplateView***Get>(5) - 10;
+    let y: <i32> = <TemplateView***Get>(6) - 10;
+    var bit: <i32> = 32768;
+    var i: <i32> = 0;
+    loop (i < 16) [
+        if ((m & bit) != 0) [
+            let row: <i32> = i / 4;
+            if ((y + row) >= 0) [ let _: <i32> = <TemplateView***SetAt>((x + (i - (row * 4))), (y + row), (p + 1)); ];
+        ];
+        bit = bit / 2;
+        i = i + 1;
+    ];
+    var full: <i32> = 0;
+    var to: <i32> = 19;
+    var from: <i32> = 19;
+    loop (from >= 0) [
+        var n: <i32> = 0;
+        var c: <i32> = 0;
+        loop (c < 10) [
+            if (<TemplateView***At>(c, from) != 0) [ n = n + 1; ];
+            c = c + 1;
+        ];
+        if (n == 10) [
+            full = full + 1;
+        ] else [
+            c = 0;
+            loop (c < 10) [
+                let _: <i32> = <TemplateView***SetAt>(c, to, <TemplateView***At>(c, from));
+                c = c + 1;
+            ];
+            to = to - 1;
+        ];
+        from = from - 1;
+    ];
+    loop (to >= 0) [
+        var z: <i32> = 0;
+        loop (z < 10) [
+            let _: <i32> = <TemplateView***SetAt>(z, to, 0);
+            z = z + 1;
+        ];
+        to = to - 1;
+    ];
+    if (full > 0) [
+        let level: <i32> = <TemplateView***Get>(10);
+        let _: <i32> = <TemplateView***Put>(8, (<TemplateView***Get>(8) + (full * full * 50 * (level + 1))));
+        let lines: <i32> = <TemplateView***Get>(9) + full;
+        let _: <i32> = <TemplateView***Put>(9, lines);
+        let _: <i32> = <TemplateView***Put>(10, (lines / 10));
+    ];
+    ret <TemplateView***Spawn>();
+];
+
+/// Down – descend d'une rangée ; fige la pièce si elle touche. Rend 1 si descendue.
+rel op Down: [] [
+    let y: <i32> = <TemplateView***Get>(6);
+    let _: <i32> = <TemplateView***Put>(11, <DrvAPIInterCon***MgcFrameTick***>());
+    if (<TemplateView***Fit>(<TemplateView***Get>(3), <TemplateView***Get>(4), <TemplateView***Get>(5), (y + 1)) != 0) [
+        let _: <i32> = <TemplateView***Put>(6, (y + 1));
+        ret 1;
+    ];
+    let _: <i32> = <TemplateView***Lock>();
+    ret 0;
+];
+
+rel op Side: [d i32] [
+    let x: <i32> = <TemplateView***Get>(5) + d;
+    if (<TemplateView***Fit>(<TemplateView***Get>(3), <TemplateView***Get>(4), x, <TemplateView***Get>(6)) != 0) [ let _: <i32> = <TemplateView***Put>(5, x); ];
+    ret 0;
+];
+
+/// Turn – tourne la pièce, décalée d'une ou deux cases si un bord la gêne.
+rel op Turn: [] [
+    let p: <i32> = <TemplateView***Get>(3);
+    var r: <i32> = <TemplateView***Get>(4) + 1;
+    if (r > 3) [ r = 0; ];
+    let x: <i32> = <TemplateView***Get>(5);
+    let y: <i32> = <TemplateView***Get>(6);
+    var k: <i32> = 0;
+    loop (k < 5) [
+        var d: <i32> = 0;
+        if (k == 1) [ d = 0 - 1; ];
+        if (k == 2) [ d = 1; ];
+        if (k == 3) [ d = 0 - 2; ];
+        if (k == 4) [ d = 2; ];
+        if (<TemplateView***Fit>(p, r, (x + d), y) != 0) [
+            let _: <i32> = <TemplateView***Put>(4, r);
+            let _: <i32> = <TemplateView***Put>(5, (x + d));
+            ret 1;
+        ];
+        k = k + 1;
+    ];
+    ret 0;
+];
+
+/// Drop – lâche la pièce jusqu'en bas.
+rel op Drop: [] [
+    var go: <i32> = 1;
+    loop (go != 0) [ go = <TemplateView***Down>(); ];
+    ret 0;
+];
+
+/// Clock – mesure les images par seconde pour une chute à vitesse réelle.
+rel op Clock: [] [
+    let _: <i32> = <DrvAPIInterCon***ClockRefresh***>();
+    let s: <i32> = <DrvAPIInterCon***ClockGetField***>(5) + 1;
+    let t: <i32> = <DrvAPIInterCon***MgcFrameTick***>();
+    let last: <i32> = <TemplateView***Get>(13);
+    if (s == last) [ ret 0; ];
+    let n: <i32> = t - <TemplateView***Get>(14);
+    var next: <i32> = last + 1;
+    if (next > 60) [ next = 1; ];
+    if (last != 0 && s == next && n > 0) [ let _: <i32> = <TemplateView***Put>(12, n); ];
+    let _: <i32> = <TemplateView***Put>(13, s);
+    let _: <i32> = <TemplateView***Put>(14, t);
+    ret 0;
+];
+
+/// Piece – dessine la pièce p à (px ; py) en pixels, cases de w × h.
+rel op Piece: [enc i32, p i32, r i32, px i32, py i32, w i32, h i32, minY i32, rad i32, color i32] [
+    let m: <i32> = <TemplateView***Shape>(p, r);
+    var bit: <i32> = 32768;
+    var i: <i32> = 0;
+    loop (i < 16) [
+        if ((m & bit) != 0) [
+            let row: <i32> = i / 4;
+            let y: <i32> = py + (row * h);
+            if (y >= minY) [ let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, (px + ((i - (row * 4)) * w) + 1), (y + 1), (w - 2), (h - 2), rad, color); ];
+        ];
+        bit = bit / 2;
+        i = i + 1;
+    ];
+    ret 0;
+];
+
+rel op Stat: [x i32, y i32, w i32, name ptr, v i32, kX i32, kY i32, fnt ptr] [
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, x, y, w, <MaratineKit***SluLang***Core***Tr>(name), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 0, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, x, y, w, <DrvManSpec***IntToStr***>(v), <MaratineKit***ShiUI***Theme***OnBg>(), 18, 2, fnt);
+    ret 0;
+];
+
+rel op Render: [ctx string, fnt ptr] [
+    let enc: <i32> = <MaratineKit***MGC***Render***BeginFrame>();
+    let drw: <i32> = <DrvAPIInterCon***MgcDrawableNext***()>;
+    let sw: <i32> = <DrvAPIInterCon***MgcDrawableWidth***>(drw);
+    let sh: <i32> = <DrvAPIInterCon***MgcDrawableHeight***>(drw);
+    let kX: <i32> = <MaratineKit***ShiUI***Widget***KX>(sw, sh);
+    let kY: <i32> = <MaratineKit***ShiUI***Widget***KY>(sw, sh);
+    let kU: <i32> = <MaratineKit***ShiUI***Frame***KU>(kX, kY);
+    let P: <i32> = <MaratineKit***ShiUI***Frame***LayoutPortrait>(sw, sh);
+    let selfIdx: <i32> = <DrvAPIInterCon***WindowManSelf***()>;
+    let mx: <i32> = <DrvAPIInterCon***PointerGetX***()>;
+    let my: <i32> = <DrvAPIInterCon***PointerGetY***()>;
+    let btn: <i32> = <DrvAPIInterCon***PointerGetBtn***()>;
+    let kc: <i32> = <DrvAPIInterCon***KeyGetCode***()>;
+    var click: <i32> = 0;
+    if (selfIdx >= 0) [
+        let prev: <i32> = <DrvAPIInterCon***WinStateGet***>(selfIdx, 1);
+        let _: <i32> = <DrvAPIInterCon***WinStateSet***>(selfIdx, 1, btn);
+        if ((btn & 1) != 0 && (prev & 1) == 0) [ click = 1; ];
+    ];
+    if (<TemplateView***Get>(0) == 0) [
+        let _: <i32> = <TemplateView***Put>(0, 1);
+        let _: <i32> = <TemplateView***Put>(12, 30);
+        let _: <i32> = <TemplateView***Put>(15, <DrvManSpec***StrToInt***>(<MaratineKit***ShiUI***Widget***StoreGet>(6011, "SHIBLOCKS_BEST")));
+    ];
+    let _: <i32> = <TemplateView***Clock>();
+    let state: <i32> = <TemplateView***Get>(2);
+
+    let _: <i32> = <MaratineKit***ShiUI***Frame***Background>(sw, sh, <MaratineKit***ShiUI***Theme***BgDesktop>(), kU);
+    let _: <i32> = <MaratineKit***ShiUI***Nav***PaneList>("ShiBlocks", <MaratineKit***SluLang***Core***Tr>("Blocks"), 2, P, 0, kX, kY, kU, fnt, mx, my);
+    let o0: <i32> = <MaratineKit***ShiUI***Nav***RowList>(0, 2, 0, P, <MaratineKit***ShiUI***Widget***Ico>("refresh"), <MaratineKit***SluLang***Core***Tr>("New game"), 0, 0, kX, kY, kU, fnt, mx, my);
+    var pl: <ptr> = "Pause";
+    if (state == 2) [ pl = "Resume"; ];
+    var pd: <i32> = 0;
+    if (state == 0 || state == 3) [ pd = 1; ];
+    let o1: <i32> = <MaratineKit***ShiUI***Nav***RowList>(1, 2, 0, P, <MaratineKit***ShiUI***Widget***Ico>("clock"), <MaratineKit***SluLang***Core***Tr>(pl), 0, pd, kX, kY, kU, fnt, mx, my);
+    var toggle: <i32> = 0;
+    if (click != 0 && o1 != 0) [ toggle = 1; ];
+    if (kc == 112 || kc == 80) [ toggle = 1; ];
+    if (toggle != 0 && state == 1) [ let _: <i32> = <TemplateView***Put>(2, 2); ];
+    if (toggle != 0 && state == 2) [
+        let _: <i32> = <TemplateView***Put>(2, 1);
+        let _: <i32> = <TemplateView***Put>(11, <DrvAPIInterCon***MgcFrameTick***>());
+    ];
+    if ((click != 0 && o0 != 0) || (kc == 13 && pd != 0)) [ let _: <i32> = <TemplateView***Start>(); ];
+
+    /// Puits à gauche, chiffres et touches à droite.
+    var cell: <i32> = 36;
+    var x0: <i32> = 468;
+    var y0: <i32> = 72;
+    var rx: <i32> = 880;
+    if (P != 0) [
+        cell = 28;
+        x0 = 24;
+        y0 = <MaratineKit***ShiUI***Widget***NavH>(2, 1) + 24;
+        rx = 328;
+    ];
+    let rw: <i32> = 248;
+
+    /// Touches à l'écran.
+    let ky: <i32> = y0 + 344;
+    let a0: <i32> = <MaratineKit***ShiUI***Widget***KeyIcon>(0, 0, kX, kY, rx, (ky + 88), 76, 76, "SDC:/apps/ShiUI/ShiUI.slasset/icons/chevron_left.png", mx, my, click);
+    let a1: <i32> = <MaratineKit***ShiUI***Widget***KeyIcon>(0, 0, kX, kY, (rx + 172), (ky + 88), 76, 76, "SDC:/apps/ShiUI/ShiUI.slasset/icons/chevron_right.png", mx, my, click);
+    let a2: <i32> = <MaratineKit***ShiUI***Widget***KeyIcon>(0, 0, kX, kY, (rx + 86), ky, 76, 76, "SDC:/apps/ShiUI/ShiUI.slasset/icons/refresh.png", mx, my, click);
+    let a3: <i32> = <MaratineKit***ShiUI***Widget***KeyIcon>(0, 0, kX, kY, (rx + 86), (ky + 88), 76, 76, "SDC:/apps/ShiUI/ShiUI.slasset/icons/chevron_down.png", mx, my, click);
+
+    if (<TemplateView***Get>(2) == 1) [
+        if (a0 != 0 || kc == 0x10004) [ let _: <i32> = <TemplateView***Side>(0 - 1); ];
+        if (a1 != 0 || kc == 0x10003) [ let _: <i32> = <TemplateView***Side>(1); ];
+        if (a2 != 0 || kc == 0x10001) [ let _: <i32> = <TemplateView***Turn>(); ];
+        if (kc == 0x10002) [ let _: <i32> = <TemplateView***Down>(); ];
+        if (a3 != 0 || kc == 32) [ let _: <i32> = <TemplateView***Drop>(); ];
+    ];
+    /// Chute : 0,8 s par rangée au départ, 0,07 s de moins par niveau.
+    if (<TemplateView***Get>(2) == 1) [
+        var ms: <i32> = 800 - (<TemplateView***Get>(10) * 70);
+        if (ms < 90) [ ms = 90; ];
+        let wait: <i32> = (<TemplateView***Get>(12) * ms) / 1000;
+        if ((<DrvAPIInterCon***MgcFrameTick***>() - <TemplateView***Get>(11)) >= wait) [ let _: <i32> = <TemplateView***Down>(); ];
+    ];
+
+    let w: <i32> = <MaratineKit***ShiUI***Frame***S>(kX, cell);
+    let h: <i32> = <MaratineKit***ShiUI***Frame***S>(kY, cell);
+    let bx: <i32> = <MaratineKit***ShiUI***Frame***X>(0, kX, x0);
+    let by: <i32> = <MaratineKit***ShiUI***Frame***Y>(0, kY, y0);
+    let pad: <i32> = <MaratineKit***ShiUI***Frame***S>(kU, 8);
+    let rad: <i32> = <MaratineKit***ShiUI***Frame***S>(kU, 7);
+    let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, (bx - pad), (by - pad), ((w * 10) + (pad * 2)), ((h * 20) + (pad * 2)), <MaratineKit***ShiUI***Frame***S>(kU, 18), 0x40808C94);
+    var y: <i32> = 0;
+    loop (y < 20) [
+        var x: <i32> = 0;
+        loop (x < 10) [
+            let v: <i32> = <TemplateView***At>(x, y);
+            if (v != 0) [ let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, (bx + (x * w) + 1), (by + (y * h) + 1), (w - 2), (h - 2), rad, <TemplateView***Color>(v - 1)); ];
+            x = x + 1;
+        ];
+        y = y + 1;
+    ];
+    let now: <i32> = <TemplateView***Get>(2);
+    if (now == 1 || now == 2) [
+        let p: <i32> = <TemplateView***Get>(3);
+        let r: <i32> = <TemplateView***Get>(4);
+        let px: <i32> = <TemplateView***Get>(5);
+        let py: <i32> = <TemplateView***Get>(6);
+        var gy: <i32> = py;
+        loop (<TemplateView***Fit>(p, r, px, (gy + 1)) != 0) [ gy = gy + 1; ];
+        let _: <i32> = <TemplateView***Piece>(enc, p, r, (bx + ((px - 10) * w)), (by + ((gy - 10) * h)), w, h, by, rad, 0x40A0A8B0);
+        let _: <i32> = <TemplateView***Piece>(enc, p, r, (bx + ((px - 10) * w)), (by + ((py - 10) * h)), w, h, by, rad, <TemplateView***Color>(p));
+    ];
+    if (now != 1) [
+        var t: <ptr> = "Press Enter or New game to start.";
+        if (now == 2) [ t = "Paused"; ];
+        if (now == 3) [ t = "Game over"; ];
+        let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, bx, (by + (h * 8)), (w * 10), (h * 3), rad, 0xE0202428);
+        let _: <i32> = <MaratineKit***ShiUI***Widget***Label>(0, 0, kX, kY, (x0 + 8), (y0 + (cell * 9)), ((cell * 10) - 16), <MaratineKit***SluLang***Core***Tr>(t), 0xFFFFFFFF, 18, 1, fnt);
+    ];
+
+    let cy: <i32> = <MaratineKit***ShiUI***Widget***CardW>(0, 0, kX, kY, rx, (y0 - 8), rw, 336, <MaratineKit***SluLang***Core***Tr>("Next"), fnt);
+    if (now == 1 || now == 2) [
+        let nw: <i32> = <MaratineKit***ShiUI***Frame***S>(kX, 26);
+        let nh: <i32> = <MaratineKit***ShiUI***Frame***S>(kY, 26);
+        let _: <i32> = <TemplateView***Piece>(enc, <TemplateView***Get>(7), 0, <MaratineKit***ShiUI***Frame***X>(0, kX, (rx + 72)), <MaratineKit***ShiUI***Frame***Y>(0, kY, cy), nw, nh, 0, rad, <TemplateView***Color>(<TemplateView***Get>(7)));
+    ];
+    let _: <i32> = <TemplateView***Stat>((rx + 16), (cy + 108), (rw - 32), "Score", <TemplateView***Get>(8), kX, kY, fnt);
+    let _: <i32> = <TemplateView***Stat>((rx + 16), (cy + 148), (rw - 32), "Lines", <TemplateView***Get>(9), kX, kY, fnt);
+    let _: <i32> = <TemplateView***Stat>((rx + 16), (cy + 188), (rw - 32), "Level", (<TemplateView***Get>(10) + 1), kX, kY, fnt);
+    let _: <i32> = <TemplateView***Stat>((rx + 16), (cy + 228), (rw - 32), "Best", <TemplateView***Get>(15), kX, kY, fnt);
+
+    let done: <i32> = <MaratineKit***MGC***Render***EndFrame>(enc);
+    if (done != 0) [ ret 1; ];
+    ret 0;
+];
+
+rel op Destroy: [] [ ret 0; ];

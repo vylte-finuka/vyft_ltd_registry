@@ -1,0 +1,38 @@
+name: fr-FR
+keyboard: AZERTY (France)
+
+msgid "Score"
+msgstr "Score"
+
+msgid "Blocks"
+msgstr "Blocs"
+
+msgid "New game"
+msgstr "Nouvelle partie"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Resume"
+msgstr "Reprendre"
+
+msgid "Paused"
+msgstr "En pause"
+
+msgid "Game over"
+msgstr "Partie terminée"
+
+msgid "Press Enter or New game to start."
+msgstr "Entrée ou Nouvelle partie pour jouer."
+
+msgid "Next"
+msgstr "Suivante"
+
+msgid "Lines"
+msgstr "Rangées"
+
+msgid "Level"
+msgstr "Niveau"
+
+msgid "Best"
+msgstr "Record"

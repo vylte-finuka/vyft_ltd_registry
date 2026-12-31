@@ -1,0 +1,390 @@
+#base <std***ComTpe***SlulFrmt***[ DrvAPIInterCon, DrvManSpec ]>;
+#base <MaratineKit>;
+
+/// ShiMahjong — solitaire mahjong : 112 tuiles sur trois étages (12 × 6, 8 × 4,
+/// 4 × 2), 28 figures en quatre exemplaires. On retire deux tuiles pareilles et
+/// libres : rien au-dessus, et un côté gauche ou droit dégagé. La donne est
+/// construite en vidant le plateau à l'envers : elle a toujours une solution.
+/// Clavier : N nouvelle partie, H indice, U annuler, M mélanger.
+///
+/// Tuile i = étage × 72 + rangée × 12 + colonne.
+/// État (tampon 6020), mots de 32 bits : 0 prêt, 1 hasard, 2 tuile choisie + 1,
+/// 3 tuiles restantes, 4 coups annulables, 5 et 6 indice + 1, 7 fin de l'indice
+/// (image), 8 état (0 en cours, 1 gagné, 2 bloqué), 9 plateau à remettre en page,
+/// 10 et 11 taille de la fenêtre, 12 tuiles visibles, 32–59 images des figures.
+/// Octets : 256 plateau (figure + 1), 512 plateau d'essai, 768 donne en
+/// construction, 1024 liste de tuiles libres, 1280 figures à placer par paires,
+/// 1536 tuiles libres (0 / 1), 1792 coups joués (tuile, tuile, figure), 2048 tuiles
+/// visibles, 16 octets chacune : x, y, image, tuile + 1 (+ 256 si elle est bloquée).
+/// WinState : 1 bouton précédent.
+
+rel op St: [] [
+    var b: <ptr> = <DrvAPIInterCon***ScratchRead***>(6020);
+    if (b != nullptr) [ ret b; ];
+    b = <DrvAPIInterCon***MemAlloc***>(4096, 0, 8);
+    if (b == nullptr) [ ret b; ];
+    let _: <i32> = <DrvAPIInterCon***MemSet***>(b, 0, 4096);
+    let _: <i32> = <DrvAPIInterCon***ScratchWrite***>(6020, b);
+    ret b;
+];
+
+rel op Get: [k i32] [ ret <DrvAPIInterCon***MemRead32***>(<TemplateView***St>(), (k * 4)); ];
+rel op Put: [k i32, v i32] [ ret <DrvAPIInterCon***MemWrite32***>(<TemplateView***St>(), (k * 4), v); ];
+rel op B: [o i32] [ ret <DrvAPIInterCon***MemRead8***>(<TemplateView***St>(), o); ];
+rel op W: [o i32, v i32] [ ret <DrvAPIInterCon***MemWrite8***>(<TemplateView***St>(), o, v); ];
+
+/// Rnd – entier de 0 à n − 1.
+rel op Rnd: [n i32] [
+    var s: <i32> = ((<TemplateView***Get>(1) * 25173) + 13849) & 65535;
+    let _: <i32> = <TemplateView***Put>(1, s);
+    s = s / 16;
+    ret s - ((s / n) * n);
+];
+
+/// Slot – 1 si la case i fait partie de la figure de départ.
+rel op Slot: [i i32] [
+    let z: <i32> = i / 72;
+    let y: <i32> = (i - (z * 72)) / 12;
+    let x: <i32> = i - (z * 72) - (y * 12);
+    if (z == 0) [ ret 1; ];
+    if (z == 1 && x >= 2 && x <= 9 && y >= 1 && y <= 4) [ ret 1; ];
+    if (z == 2 && x >= 4 && x <= 7 && y >= 2 && y <= 3) [ ret 1; ];
+    ret 0;
+];
+
+/// Free – 1 si la tuile i du plateau rangé en o peut être prise.
+rel op Free: [o i32, i i32] [
+    if (<TemplateView***B>(o + i) == 0) [ ret 0; ];
+    if (i < 144) [
+        if (<TemplateView***B>(o + i + 72) != 0) [ ret 0; ];
+    ];
+    let x: <i32> = i - ((i / 12) * 12);
+    if (x == 0 || x == 11) [ ret 1; ];
+    if (<TemplateView***B>(o + i - 1) == 0) [ ret 1; ];
+    if (<TemplateView***B>(o + i + 1) == 0) [ ret 1; ];
+    ret 0;
+];
+
+/// List – range en 1024 les tuiles libres du plateau rangé en o ; leur nombre.
+rel op List: [o i32] [
+    var n: <i32> = 0;
+    var i: <i32> = 0;
+    loop (i < 216) [
+        if (<TemplateView***Free>(o, i) != 0) [
+            let _: <i32> = <TemplateView***W>((1024 + n), i);
+            n = n + 1;
+        ];
+        i = i + 1;
+    ];
+    ret n;
+];
+
+/// Build – pose en 768 les `pairs` paires de 1280 sur les tuiles présentes du
+/// plateau, en le vidant à l'envers. Rend 0 si le tirage s'est bloqué.
+rel op Build: [pairs i32] [
+    var i: <i32> = 0;
+    loop (i < 216) [
+        let _: <i32> = <TemplateView***W>((512 + i), <TemplateView***B>(256 + i));
+        let _: <i32> = <TemplateView***W>((768 + i), 0);
+        i = i + 1;
+    ];
+    /// Ordre des figures au hasard.
+    i = pairs - 1;
+    loop (i > 0) [
+        let j: <i32> = <TemplateView***Rnd>(i + 1);
+        let t: <i32> = <TemplateView***B>(1280 + i);
+        let _: <i32> = <TemplateView***W>((1280 + i), <TemplateView***B>(1280 + j));
+        let _: <i32> = <TemplateView***W>((1280 + j), t);
+        i = i - 1;
+    ];
+    i = 0;
+    loop (i < pairs) [
+        let n: <i32> = <TemplateView***List>(512);
+        if (n < 2) [ ret 0; ];
+        let a: <i32> = <TemplateView***Rnd>(n);
+        var b: <i32> = <TemplateView***Rnd>(n - 1);
+        if (b >= a) [ b = b + 1; ];
+        let ta: <i32> = <TemplateView***B>(1024 + a);
+        let tb: <i32> = <TemplateView***B>(1024 + b);
+        let k: <i32> = <TemplateView***B>(1280 + i);
+        let _: <i32> = <TemplateView***W>((768 + ta), k);
+        let _: <i32> = <TemplateView***W>((768 + tb), k);
+        let _: <i32> = <TemplateView***W>((512 + ta), 0);
+        let _: <i32> = <TemplateView***W>((512 + tb), 0);
+        i = i + 1;
+    ];
+    ret 1;
+];
+
+/// Pair – cherche deux tuiles libres pareilles : a × 256 + b + 1, ou 0.
+rel op Pair: [] [
+    let n: <i32> = <TemplateView***List>(256);
+    var i: <i32> = 0;
+    loop (i < n) [
+        let a: <i32> = <TemplateView***B>(1024 + i);
+        let ka: <i32> = <TemplateView***B>(256 + a);
+        var j: <i32> = i + 1;
+        loop (j < n) [
+            let b: <i32> = <TemplateView***B>(1024 + j);
+            if (<TemplateView***B>(256 + b) == ka) [ ret (a * 256) + b + 1; ];
+            j = j + 1;
+        ];
+        i = i + 1;
+    ];
+    ret 0;
+];
+
+/// Update – tuiles libres et état de la partie, après chaque changement.
+rel op Update: [] [
+    var i: <i32> = 0;
+    loop (i < 216) [
+        let _: <i32> = <TemplateView***W>((1536 + i), <TemplateView***Free>(256, i));
+        i = i + 1;
+    ];
+    let _: <i32> = <TemplateView***Put>(2, 0);
+    let _: <i32> = <TemplateView***Put>(5, 0);
+    let _: <i32> = <TemplateView***Put>(6, 0);
+    var s: <i32> = 0;
+    if (<TemplateView***Get>(3) == 0) [ s = 1; ];
+    if (s == 0) [
+        if (<TemplateView***Pair>() == 0) [ s = 2; ];
+    ];
+    let _: <i32> = <TemplateView***Put>(8, s);
+    let _: <i32> = <TemplateView***Put>(9, 1);
+    ret s;
+];
+
+/// Deal – pose les paires prêtes en 1280 ; 0 si aucune donne n'est possible.
+rel op Deal: [pairs i32] [
+    var t: <i32> = 0;
+    loop (t < 12) [
+        if (<TemplateView***Build>(pairs) != 0) [
+            var i: <i32> = 0;
+            loop (i < 216) [
+                let _: <i32> = <TemplateView***W>((256 + i), <TemplateView***B>(768 + i));
+                i = i + 1;
+            ];
+            let _: <i32> = <TemplateView***Put>(4, 0);
+            let _: <i32> = <TemplateView***Update>();
+            ret 1;
+        ];
+        t = t + 1;
+    ];
+    ret 0;
+];
+
+rel op Start: [] [
+    let _: <i32> = <DrvAPIInterCon***ClockRefresh***>();
+    let _: <i32> = <TemplateView***Put>(1, ((<DrvAPIInterCon***MgcFrameTick***>() + (<DrvAPIInterCon***ClockGetField***>(5) * 997) + (<DrvAPIInterCon***ClockGetField***>(4) * 61) + <TemplateView***Get>(1)) & 65535));
+    var i: <i32> = 0;
+    loop (i < 216) [
+        let _: <i32> = <TemplateView***W>((256 + i), <TemplateView***Slot>(i));
+        i = i + 1;
+    ];
+    i = 0;
+    loop (i < 56) [
+        let _: <i32> = <TemplateView***W>((1280 + i), ((i / 2) + 1));
+        i = i + 1;
+    ];
+    let _: <i32> = <TemplateView***Put>(3, 112);
+    ret <TemplateView***Deal>(56);
+];
+
+/// Shuffle – redistribue les figures des tuiles restantes.
+rel op Shuffle: [] [
+    var n: <i32> = 0;
+    var k: <i32> = 1;
+    loop (k < 29) [
+        var c: <i32> = 0;
+        var i: <i32> = 0;
+        loop (i < 216) [
+            if (<TemplateView***B>(256 + i) == k) [ c = c + 1; ];
+            i = i + 1;
+        ];
+        loop (c > 1) [
+            let _: <i32> = <TemplateView***W>((1280 + n), k);
+            n = n + 1;
+            c = c - 2;
+        ];
+        k = k + 1;
+    ];
+    if (n == 0) [ ret 0; ];
+    ret <TemplateView***Deal>(n);
+];
+
+rel op Undo: [] [
+    let n: <i32> = <TemplateView***Get>(4);
+    if (n == 0) [ ret 0; ];
+    let o: <i32> = 1792 + ((n - 1) * 3);
+    let k: <i32> = <TemplateView***B>(o + 2);
+    let _: <i32> = <TemplateView***W>((256 + <TemplateView***B>(o)), k);
+    let _: <i32> = <TemplateView***W>((256 + <TemplateView***B>(o + 1)), k);
+    let _: <i32> = <TemplateView***Put>(4, (n - 1));
+    let _: <i32> = <TemplateView***Put>(3, (<TemplateView***Get>(3) + 2));
+    ret <TemplateView***Update>();
+];
+
+rel op Hint: [] [
+    let p: <i32> = <TemplateView***Pair>();
+    if (p == 0) [ ret 0; ];
+    let a: <i32> = (p - 1) / 256;
+    let _: <i32> = <TemplateView***Put>(5, (a + 1));
+    let _: <i32> = <TemplateView***Put>(6, (p - (a * 256)));
+    let _: <i32> = <TemplateView***Put>(7, (<DrvAPIInterCon***MgcFrameTick***>() + 150));
+    ret 1;
+];
+
+/// Pick – choisit la tuile i, ou la retire avec celle déjà choisie.
+rel op Pick: [i i32] [
+    if (<TemplateView***B>(1536 + i) == 0) [ ret 0; ];
+    let s: <i32> = <TemplateView***Get>(2);
+    if (s == (i + 1)) [ ret <TemplateView***Put>(2, 0); ];
+    if (s == 0) [ ret <TemplateView***Put>(2, (i + 1)); ];
+    let k: <i32> = <TemplateView***B>(256 + i);
+    if (<TemplateView***B>(256 + s - 1) != k) [ ret <TemplateView***Put>(2, (i + 1)); ];
+    let n: <i32> = <TemplateView***Get>(4);
+    let o: <i32> = 1792 + (n * 3);
+    let _: <i32> = <TemplateView***W>(o, i);
+    let _: <i32> = <TemplateView***W>((o + 1), (s - 1));
+    let _: <i32> = <TemplateView***W>((o + 2), k);
+    let _: <i32> = <TemplateView***W>((256 + i), 0);
+    let _: <i32> = <TemplateView***W>((256 + s - 1), 0);
+    let _: <i32> = <TemplateView***Put>(4, (n + 1));
+    let _: <i32> = <TemplateView***Put>(3, (<TemplateView***Get>(3) - 2));
+    ret <TemplateView***Update>();
+];
+
+/// Layout – prépare la liste des tuiles visibles (position, image, état).
+rel op Layout: [bx i32, by i32, w i32, h i32, lift i32] [
+    let s: <ptr> = <TemplateView***St>();
+    var miss: <i32> = 0;
+    var k: <i32> = 0;
+    loop (k < 28) [
+        let im: <i32> = <DrvAPIInterCon***ImageLoad***>(<DrvManSpec***StrConcat***>(<DrvManSpec***StrConcat***>("SDC:/apps/ShiMahjong/ShiMahjong.slasset/t", <DrvManSpec***IntToStr***>(k)), ".png"));
+        let _: <i32> = <DrvAPIInterCon***MemWrite32***>(s, (128 + (k * 4)), im);
+        if (im == 0) [ miss = 1; ];
+        k = k + 1;
+    ];
+    var n: <i32> = 0;
+    var i: <i32> = 0;
+    loop (i < 216) [
+        let v: <i32> = <DrvAPIInterCon***MemRead8***>(s, (256 + i));
+        var show: <i32> = v;
+        if (v != 0 && i < 144) [
+            if (<DrvAPIInterCon***MemRead8***>(s, (328 + i)) != 0) [ show = 0; ];
+        ];
+        if (show != 0) [
+            let z: <i32> = i / 72;
+            let y: <i32> = (i - (z * 72)) / 12;
+            let x: <i32> = i - (z * 72) - (y * 12);
+            let o: <i32> = 2048 + (n * 16);
+            var id: <i32> = i + 1;
+            if (<DrvAPIInterCon***MemRead8***>(s, (1536 + i)) == 0) [ id = id + 256; ];
+            let _: <i32> = <DrvAPIInterCon***MemWrite32***>(s, o, (bx + (x * w) - (z * lift)));
+            let _: <i32> = <DrvAPIInterCon***MemWrite32***>(s, (o + 4), (by + (y * h) - (z * lift)));
+            let _: <i32> = <DrvAPIInterCon***MemWrite32***>(s, (o + 8), <DrvAPIInterCon***MemRead32***>(s, (124 + (v * 4))));
+            let _: <i32> = <DrvAPIInterCon***MemWrite32***>(s, (o + 12), id);
+            n = n + 1;
+        ];
+        i = i + 1;
+    ];
+    let _: <i32> = <TemplateView***Put>(12, n);
+    /// Une image pas encore lue : nouvelle mise en page à l'image suivante.
+    ret <TemplateView***Put>(9, miss);
+];
+
+rel op Render: [ctx string, fnt ptr] [
+    let enc: <i32> = <MaratineKit***MGC***Render***BeginFrame>();
+    let drw: <i32> = <DrvAPIInterCon***MgcDrawableNext***()>;
+    let sw: <i32> = <DrvAPIInterCon***MgcDrawableWidth***>(drw);
+    let sh: <i32> = <DrvAPIInterCon***MgcDrawableHeight***>(drw);
+    let kX: <i32> = <MaratineKit***ShiUI***Widget***KX>(sw, sh);
+    let kY: <i32> = <MaratineKit***ShiUI***Widget***KY>(sw, sh);
+    let kU: <i32> = <MaratineKit***ShiUI***Frame***KU>(kX, kY);
+    let P: <i32> = <MaratineKit***ShiUI***Frame***LayoutPortrait>(sw, sh);
+    let selfIdx: <i32> = <DrvAPIInterCon***WindowManSelf***()>;
+    let mx: <i32> = <DrvAPIInterCon***PointerGetX***()>;
+    let my: <i32> = <DrvAPIInterCon***PointerGetY***()>;
+    let btn: <i32> = <DrvAPIInterCon***PointerGetBtn***()>;
+    let kc: <i32> = <DrvAPIInterCon***KeyGetCode***()>;
+    var click: <i32> = 0;
+    if (selfIdx >= 0) [
+        let prev: <i32> = <DrvAPIInterCon***WinStateGet***>(selfIdx, 1);
+        let _: <i32> = <DrvAPIInterCon***WinStateSet***>(selfIdx, 1, btn);
+        if ((btn & 1) != 0 && (prev & 1) == 0) [ click = 1; ];
+    ];
+    if (<TemplateView***Get>(0) == 0) [
+        let _: <i32> = <TemplateView***Put>(0, 1);
+        let _: <i32> = <TemplateView***Start>();
+    ];
+
+    let _: <i32> = <MaratineKit***ShiUI***Frame***Background>(sw, sh, <MaratineKit***ShiUI***Theme***BgDesktop>(), kU);
+    let _: <i32> = <MaratineKit***ShiUI***Nav***PaneList>("ShiMahjong", <MaratineKit***SluLang***Core***Tr>("Mahjong"), 4, P, 0, kX, kY, kU, fnt, mx, my);
+    var noUndo: <i32> = 0;
+    if (<TemplateView***Get>(4) == 0) [ noUndo = 1; ];
+    let o0: <i32> = <MaratineKit***ShiUI***Nav***RowList>(0, 4, 0, P, <MaratineKit***ShiUI***Widget***Ico>("add"), <MaratineKit***SluLang***Core***Tr>("New game"), 0, 0, kX, kY, kU, fnt, mx, my);
+    let o1: <i32> = <MaratineKit***ShiUI***Nav***RowList>(1, 4, 0, P, <MaratineKit***ShiUI***Widget***Ico>("eye"), <MaratineKit***SluLang***Core***Tr>("Hint"), 0, 0, kX, kY, kU, fnt, mx, my);
+    let o2: <i32> = <MaratineKit***ShiUI***Nav***RowList>(2, 4, 0, P, "SDC:/apps/ShiUI/ShiUI.slasset/icons/chevron_left.png", <MaratineKit***SluLang***Core***Tr>("Undo"), 0, noUndo, kX, kY, kU, fnt, mx, my);
+    let o3: <i32> = <MaratineKit***ShiUI***Nav***RowList>(3, 4, 0, P, <MaratineKit***ShiUI***Widget***Ico>("refresh"), <MaratineKit***SluLang***Core***Tr>("Shuffle"), 0, 0, kX, kY, kU, fnt, mx, my);
+    if ((click != 0 && o0 != 0) || kc == 110 || kc == 78) [ let _: <i32> = <TemplateView***Start>(); ];
+    if ((click != 0 && o1 != 0) || kc == 104 || kc == 72) [ let _: <i32> = <TemplateView***Hint>(); ];
+    if ((click != 0 && o2 != 0) || kc == 117 || kc == 85) [ let _: <i32> = <TemplateView***Undo>(); ];
+    if ((click != 0 && o3 != 0) || kc == 109 || kc == 77) [ let _: <i32> = <TemplateView***Shuffle>(); ];
+
+    /// Titre : tuiles restantes, victoire ou blocage.
+    let secY: <i32> = <MaratineKit***ShiUI***Widget***PageTop>(4, P, 0);
+    var tw: <i32> = 76;
+    var th: <i32> = 102;
+    var x0: <i32> = 456;
+    if (P != 0) [ tw = 46; th = 60; x0 = 24; ];
+    let y0: <i32> = secY + 64;
+    let gs: <i32> = <TemplateView***Get>(8);
+    var title: <ptr> = <MaratineKit***SluLang***Core***TrInt>("{} tiles left", <TemplateView***Get>(3));
+    if (gs == 1) [ title = <MaratineKit***SluLang***Core***Tr>("You win!"); ];
+    if (gs == 2) [ title = <MaratineKit***SluLang***Core***Tr>("No more pairs: shuffle or undo."); ];
+    let _: <i32> = <MaratineKit***ShiUI***Widget***Section>(0, 0, kX, kY, x0, secY, (tw * 12), title, fnt);
+
+    let w: <i32> = <MaratineKit***ShiUI***Frame***S>(kX, tw);
+    let h: <i32> = <MaratineKit***ShiUI***Frame***S>(kY, th);
+    let bx: <i32> = <MaratineKit***ShiUI***Frame***X>(0, kX, x0);
+    let by: <i32> = <MaratineKit***ShiUI***Frame***Y>(0, kY, y0);
+    let lift: <i32> = <MaratineKit***ShiUI***Frame***S>(kU, 7);
+    let rad: <i32> = <MaratineKit***ShiUI***Frame***S>(kU, 10);
+    let sel: <i32> = <TemplateView***Get>(2);
+    var h1: <i32> = <TemplateView***Get>(5);
+    var h2: <i32> = <TemplateView***Get>(6);
+    if (<DrvAPIInterCon***MgcFrameTick***>() > <TemplateView***Get>(7)) [ h1 = 0; h2 = 0; ];
+    if (<TemplateView***Get>(10) != sw || <TemplateView***Get>(11) != sh) [
+        let _: <i32> = <TemplateView***Put>(10, sw);
+        let _: <i32> = <TemplateView***Put>(11, sh);
+        let _: <i32> = <TemplateView***Put>(9, 1);
+    ];
+    if (<TemplateView***Get>(9) != 0) [ let _: <i32> = <TemplateView***Layout>(bx, by, w, h, lift); ];
+    let s: <ptr> = <TemplateView***St>();
+    let end: <i32> = 2048 + (<TemplateView***Get>(12) * 16);
+    var hit: <i32> = 0;
+    var o: <i32> = 2048;
+    loop (o < end) [
+        let px: <i32> = <DrvAPIInterCon***MemRead32***>(s, o);
+        let py: <i32> = <DrvAPIInterCon***MemRead32***>(s, (o + 4));
+        var id: <i32> = <DrvAPIInterCon***MemRead32***>(s, (o + 12));
+        var veil: <i32> = 0;
+        if (id > 256) [ id = id - 256; veil = 0x48000000; ];
+        if (h1 == id || h2 == id) [ veil = 0x70F0B04A; ];
+        if (sel == id) [ veil = 0x803F8FA8; ];
+        let _: <i32> = <DrvAPIInterCon***MgcEncImageDraw***>(enc, <DrvAPIInterCon***MemRead32***>(s, (o + 8)), px, py, w, h);
+        if (veil != 0) [ let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(enc, px, py, w, h, rad, veil); ];
+        /// Les étages du haut passent en dernier : la dernière tuile touchée est la bonne.
+        if (click != 0) [
+            if (mx >= px && mx < (px + w) && my >= py && my < (py + h)) [ hit = id; ];
+        ];
+        o = o + 16;
+    ];
+    if (click != 0 && hit != 0) [ let _: <i32> = <TemplateView***Pick>(hit - 1); ];
+
+    let done: <i32> = <MaratineKit***MGC***Render***EndFrame>(enc);
+    if (done != 0) [ ret 1; ];
+    ret 0;
+];
+
+rel op Destroy: [] [ ret 0; ];

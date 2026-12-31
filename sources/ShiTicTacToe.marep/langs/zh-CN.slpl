@@ -1,0 +1,56 @@
+name: zh-CN
+keyboard: Chinese (China)
+
+msgid "Tic Tac Toe"
+msgstr "井字棋"
+
+msgid "Against Slura"
+msgstr "对战 Slura"
+
+msgid "Two players"
+msgstr "双人"
+
+msgid "Your turn"
+msgstr "轮到你了"
+
+msgid "Slura is thinking…"
+msgstr "Slura 思考中…"
+
+msgid "Cross plays"
+msgstr "叉方走棋"
+
+msgid "Circle plays"
+msgstr "圈方走棋"
+
+msgid "It's a draw."
+msgstr "平局。"
+
+msgid "You win!"
+msgstr "你赢了！"
+
+msgid "Slura wins!"
+msgstr "Slura 赢了！"
+
+msgid "Cross wins!"
+msgstr "叉方获胜！"
+
+msgid "Circle wins!"
+msgstr "圈方获胜！"
+
+msgid "You"
+msgstr "你"
+
+msgid "Cross"
+msgstr "叉"
+
+msgid "Circle"
+msgstr "圈"
+
+msgid "Draws"
+msgstr "平局"
+
+msgid "Score"
+msgstr "得分"
+
+msgid "New round"
+msgstr "新一局"

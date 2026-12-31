@@ -1,0 +1,56 @@
+name: fr-FR
+keyboard: AZERTY (France)
+
+msgid "Tic Tac Toe"
+msgstr "Morpion"
+
+msgid "Against Slura"
+msgstr "Contre Slura"
+
+msgid "Two players"
+msgstr "Deux joueurs"
+
+msgid "Your turn"
+msgstr "À vous de jouer"
+
+msgid "Slura is thinking…"
+msgstr "Slura réfléchit…"
+
+msgid "Cross plays"
+msgstr "Croix joue"
+
+msgid "Circle plays"
+msgstr "Rond joue"
+
+msgid "It's a draw."
+msgstr "Match nul."
+
+msgid "You win!"
+msgstr "Vous avez gagné !"
+
+msgid "Slura wins!"
+msgstr "Slura a gagné !"
+
+msgid "Cross wins!"
+msgstr "Croix a gagné !"
+
+msgid "Circle wins!"
+msgstr "Rond a gagné !"
+
+msgid "You"
+msgstr "Vous"
+
+msgid "Cross"
+msgstr "Croix"
+
+msgid "Circle"
+msgstr "Rond"
+
+msgid "Draws"
+msgstr "Nuls"
+
+msgid "Score"
+msgstr "Score"
+
+msgid "New round"
+msgstr "Nouvelle manche"

@@ -1,0 +1,26 @@
+name: ko-KR
+keyboard: Korean (Korea)
+
+msgid "You win!"
+msgstr "이겼습니다!"
+
+msgid "New game"
+msgstr "새 게임"
+
+msgid "Mahjong"
+msgstr "마작"
+
+msgid "Hint"
+msgstr "힌트"
+
+msgid "Undo"
+msgstr "실행 취소"
+
+msgid "Shuffle"
+msgstr "섞기"
+
+msgid "{} tiles left"
+msgstr "남은 패 {}개"
+
+msgid "No more pairs: shuffle or undo."
+msgstr "남은 짝이 없습니다. 섞거나 취소하세요."
