@@ -1,0 +1,54 @@
+#base <std***ComTpe***SlulFrmt***[ DrvAPIInterCon, DrvManSpec ]>;
+#base <MaratineKit>;
+
+/// Nacre — cadran de montre ShiUIWear, converti d'un projet UIKit.
+/// Shixbook replié : le cadran remplit le panneau. Ouvert : il est centré.
+
+rel op Cadran: [x i32, y i32, side i32, fnt ptr] [
+    let enc: <i32> = <DrvAPIInterCon***MgcEncoderCurrent***()>;
+    let _: <i32> = <DrvAPIInterCon***ClockRefresh***()>;
+    let im: <i32> = <DrvAPIInterCon***ImageLoad***>("SDC:/apps/Nacre/Nacre.slasset/cadran.png");
+    if (im != 0) [
+        let _: <i32> = <DrvAPIInterCon***MgcEncDrawImageXf***>(enc, im, (x + (side / 2)), (y + (side / 2)), side, side, side, side, 0, 0, 0, 4, 0);
+    ];
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceInfo>(x, y, side, 300, 2, 0xFF7A3B46, fnt);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceInfo>(x, y, side, 334, 1, 0xFFA35A62, fnt);
+    /// aiguilleHeures
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + (side / 320)), (y + (side / 160)), side, <MaratineKit***ShiUI***Wear***FaceHourDeg>(), (0 - 22), 134, 12, 0x407A3B46);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + 0), (y + 0), side, <MaratineKit***ShiUI***Wear***FaceHourDeg>(), (0 - 22), 134, 11, 0xFFB5655C);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + 0), (y + 0), side, <MaratineKit***ShiUI***Wear***FaceHourDeg>(), 26, 72, 2, 0xFFF3A39A);
+    /// aiguilleMinutes
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + (side / 320)), (y + (side / 160)), side, <MaratineKit***ShiUI***Wear***FaceMinuteDeg>(), (0 - 26), 198, 9, 0x407A3B46);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + 0), (y + 0), side, <MaratineKit***ShiUI***Wear***FaceMinuteDeg>(), (0 - 26), 198, 8, 0xFFC27468);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + 0), (y + 0), side, <MaratineKit***ShiUI***Wear***FaceMinuteDeg>(), 26, 132, 2, 0xFFFFB2A6);
+    /// trotteuse
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + (side / 320)), (y + (side / 160)), side, <MaratineKit***ShiUI***Wear***FaceSecondDeg>(), (0 - 40), 224, 3, 0x407A3B46);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceHand>((x + 0), (y + 0), side, <MaratineKit***ShiUI***Wear***FaceSecondDeg>(), (0 - 40), 224, 2, 0xFF8C3F4A);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceCap>(x, y, side, 20, 0xFFF9E3E6);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceCap>(x, y, side, 16, 0xFFB5655C);
+    let _: <i32> = <MaratineKit***ShiUI***Wear***FaceCap>(x, y, side, 8, 0xFFFBECEE);
+    ret 0;
+];
+
+rel op Render: [ctx string, fnt ptr] [
+    let enc: <i32> = <MaratineKit***MGC***Render***BeginFrame>();
+    let drw: <i32> = <DrvAPIInterCon***MgcDrawableNext***()>;
+    let sw: <i32> = <DrvAPIInterCon***MgcDrawableWidth***>(drw);
+    let sh: <i32> = <DrvAPIInterCon***MgcDrawableHeight***>(drw);
+    let _: <i32> = <DrvAPIInterCon***MgcEncDrawRoundedRectAlpha***>(<DrvAPIInterCon***MgcEncoderCurrent***()>, 0, 0, sw, sh, 0, 0xFFF6D5DA);
+    /// W : aperçu du mode montre sur l'écran ouvert ; encore W : retour automatique.
+    let kc: <i32> = <DrvAPIInterCon***KeyGetCode***()>;
+    if (kc == 119 || kc == 87) [
+        if (<MaratineKit***ShiUI***Wear***IsWatch>() == 0) [ let _: <i32> = <DrvAPIInterCon***WearModeSet***>(2); ]
+        else [ let _: <i32> = <DrvAPIInterCon***WearModeSet***>(0 - 1); ];
+    ];
+    var side: <i32> = sw;
+    if (sh < side) [ side = sh; ];
+    if (<MaratineKit***ShiUI***Wear***IsWatch>() == 0) [ side = (side * 86) / 100; ];
+    let _: <i32> = <TemplateView***Cadran>(((sw - side) / 2), ((sh - side) / 2), side, fnt);
+    let done: <i32> = <MaratineKit***MGC***Render***EndFrame>(enc);
+    if (done != 0) [ ret 1; ];
+    ret 0;
+];
+
+rel op Destroy: [] [ ret 0; ];
