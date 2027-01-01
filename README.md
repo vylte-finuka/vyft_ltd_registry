@@ -2,11 +2,12 @@
 
 Applications pour Slura OS, installables depuis ShiMarket.
 
-| Jeu | Description |
+| App | Description |
 |---|---|
 | ShiTicTacToe | Morpion contre Slura ou à deux |
 | ShiBlocks | Puzzle de blocs qui tombent |
 | ShiMahjong | Mahjong solitaire, donnes toujours résolubles |
+| Nacre | Cadran de montre rose clair (ShiUIWear) |
 
 ## Installer
 
@@ -24,7 +25,7 @@ de ce dépôt.
 - `registry/index.txt` : catalogue, une ligne par paquet et par architecture
 - `registry/apps/amd64`, `registry/apps/arm64` : paquets `.marep` signés
 - `registry/icons` : icônes affichées par ShiMarket
-- `sources` : code Mara des jeux
+- `sources` : code Mara des apps
 - `tools/gen_projects.py` : génère les fichiers communs et les images des jeux
 
 ## Publier une nouvelle version

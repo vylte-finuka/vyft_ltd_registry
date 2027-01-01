@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<RAbstractallowing>
+    <SRID>SRID_nacre</SRID>
+    <Publisher>Vyft Ltd</Publisher>
+    <Location>Manchester, UK</Location>
+    <AllowedSRIDs>
+        <SRID>SRID_nacre</SRID>
+        <SRID>SRID_shilauncher</SRID>
+    </AllowedSRIDs>
+    <!-- Entitlements MGC : dessin dans le drawable de la fenêtre (comme Metal). -->
+    <Entitlements>
+        <Entitlement name="com.slura.mgc.device"/>
+        <Entitlement name="com.slura.mgc.render"/>
+        <Entitlement name="com.slura.mgc.present"/>
+    </Entitlements>
+    <Permissions>
+    </Permissions>
+    <DriverDeps />
+</RAbstractallowing>
